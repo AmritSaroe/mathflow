@@ -13,7 +13,7 @@ const $ = (q) => document.querySelector(q),
   main = $("main"),
   header = $("header");
 const paths = {
-  practice: "M3 17 15 5l4 4L7 21H3z M15 5l2-2q1-1 2 0l2 2q1 1 0 2l-2 2",
+  practice: "M3 10 12 3l9 7v11h-6v-7H9v7H3z",
   progress: "M4 20v-6m8 6V4m8 16V9",
   moon: "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
   sun: "M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1",
@@ -31,8 +31,7 @@ const icon = (k) =>
   '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="' +
   paths[k] +
   '"/></svg>';
-const logo =
-  '<svg viewBox="0 0 36 36"><rect width="36" height="36" rx="12" fill="#6746ce"/><path d="M8 24V14l10 9 10-12v13" fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5"/></svg>';
+const logo = '<img src="logo.svg" alt="" width="34" height="34">';
 const btn = (key, label, cls = "", alt = "") =>
   '<button type="button" data-key="' +
   key +
@@ -74,6 +73,7 @@ function save(batch) {
 }
 function shell(page) {
   view = page;
+  document.body.dataset.view = page;
   window.scrollTo(0, 0);
   header.innerHTML =
     "<b>" +
@@ -105,7 +105,7 @@ function home() {
   const examples = [
     "7 + ? = 10",
     "63 + ? = 100",
-    "647 + ? = 1,000",
+    "647 + ? = 1000",
     "67 × 2",
     "348 × 2",
     "86 ÷ 2",
@@ -113,9 +113,13 @@ function home() {
     "87 ÷ 2",
   ];
   main.innerHTML =
-    "<h1>Number sense</h1><article><div><h3>Mixed practice</h3><p>20 questions · All 8 skills</p>" +
-    btn(8, icon("shuffle") + "Start practice", "primary") +
-    "</div></article>" +
+    "<h1>Number sense</h1>" +
+    btn(
+      8,
+      icon("shuffle") + "Mixed practice",
+      "fab",
+      "Mixed practice, 20 questions across all skills",
+    ) +
     [
       ["Complements", "plus", "tone", [0, 1, 2]],
       ["Doubling", "times", "mint", [3, 4]],
@@ -123,9 +127,9 @@ function home() {
     ]
       .map(
         ([name, k, color, ids]) =>
-          '<h2><i style="background:var(--' +
+          '<h2><i data-color="' +
           color +
-          ')">' +
+          '">' +
           icon(k) +
           "</i>" +
           name +
@@ -145,7 +149,7 @@ function home() {
                         .slice(1)
                         .join(" ")
                         .replace("odd", "Odd")) +
-                  icon(m.done ? "check" : "arrow") +
+                  (m.done ? icon("check") : "") +
                   "</span><small>" +
                   examples[i] +
                   "</small>" +
@@ -192,7 +196,20 @@ function next() {
     ? { ...item, review: true }
     : question(item.i, rows, session.at(-1)?.n);
   entry = "";
-  const keys = ["1", "2", "3", "4", "5", "6", "7", "8", "9", ".", "0", "erase"];
+  const keys = [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    current.i === 7 ? "." : "skip",
+    "0",
+    "erase",
+  ];
   main.innerHTML =
     '<div class="focus"><div class="row">' +
     btn("exit", icon("close"), "round", "End practice") +
@@ -203,32 +220,38 @@ function next() {
     (queue.length + session.length + 1) +
     "</span></div>" +
     bar((session.length * 100) / (session.length + queue.length + 1)) +
-    "<form>" +
-    current.q.replace("?", "<output>?</output>") +
-    (current.i < 3 ? "" : " = <output>?</output>") +
-    '</form><div class="grid keys">' +
+    '<div class="problem"><div class="equation">' +
+    current.q +
+    '</div><output aria-label="Answer">_</output><div class="feedback" role="status">Auto-submit on</div></div><div class="grid keys">' +
     keys
       .map((k) =>
         btn(
           k,
-          k === "erase" ? icon(k) : k,
+          k === "erase" ? icon(k) : k === "skip" ? "Skip" : k,
           "",
           k === "erase" ? "Backspace" : "",
         ),
       )
       .join("") +
-    btn("skip", "Skip") +
-    btn("submit", icon("check") + "Enter", "primary") +
+    '</div><div class="actions">' +
+    btn("skip", "Skip", "skip") +
+    btn("pad", "Keypad", "pad") +
     "</div></div>";
+  $(".focus").classList.toggle("decimal", current.i === 7);
   start = performance.now();
   paused = null;
   locked = false;
 }
 function input(k) {
   if (locked) return;
+  if (k === "pad") {
+    document.body.classList.toggle("show-pad");
+    return;
+  }
+
   if (k === "exit") return session.length ? results() : home();
   if (k === "submit" || k === "skip") {
-    if (k === "submit" && (!entry || entry === ".")) return;
+    if (k === "submit" && (!entry || entry.endsWith("."))) return;
     locked = true;
     const r = {
       ...current,
@@ -242,16 +265,25 @@ function input(k) {
     rows.push(r);
     session.push(r);
     save([r]);
-    next();
+    const ok = correct(r);
+    $(".problem").classList.add(ok ? "right" : "wrong");
+    $(".feedback").textContent = ok ? "Correct" : "Answer  " + r.answer;
+    setTimeout(next, ok ? 150 : 850);
     return;
   }
   if (k === "erase") entry = entry.slice(0, -1);
-  else if (
-    entry.length < 6 &&
-    (/^\d$/.test(k) || (k === "." && !entry.includes(".")))
-  )
+  else if (/^\d$/.test(k)) {
+    if (current.i === 7 && !entry.includes(".") && entry.length >= 2) return;
     entry += k;
-  $("output").textContent = entry || "?";
+  } else if (k === "." && current.i === 7 && entry && !entry.includes("."))
+    entry += ".";
+  else return;
+  $("output").textContent = entry || "_";
+  const complete =
+    current.i === 7
+      ? /^\d+\.\d$/.test(entry)
+      : entry.length === String(current.answer).length;
+  if (complete) input("submit");
 }
 function metrics(a) {
   const s = stats(a);

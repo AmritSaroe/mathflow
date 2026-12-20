@@ -1,4 +1,4 @@
-const version = "mathflow-ns-1";
+const version = "mathflow-ns-2";
 self.oninstall = (e) =>
   e.waitUntil(
     caches
@@ -10,8 +10,9 @@ self.oninstall = (e) =>
           "app.js",
           "engine.js",
           "style.css",
-          "art.svg",
-          "dm.ttf",
+          "logo.svg",
+          "roboto.woff2",
+          "mono.woff2",
         ]),
       ),
   );
